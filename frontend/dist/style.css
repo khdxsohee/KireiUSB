@@ -28,7 +28,8 @@ button{font-family:var(--sans);cursor:pointer;color:inherit;background:none;bord
   justify-content:space-between;padding:0 6px 0 14px;user-select:none;
   border-bottom:1px solid var(--line)}
 .tb-title{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px}
-.tb-title svg{width:15px;height:15px;color:var(--accent)}
+.tb-title .app-logo{width:18px;height:18px;object-fit:contain}
+.tb-title .usb{color:#2BB8D9}
 .tb-btns{--wails-draggable:no-drag;display:flex;gap:2px}
 .tb-btn{width:32px;height:26px;display:grid;place-items:center;border-radius:6px;color:var(--tx2);transition:.12s}
 .tb-btn svg{width:14px;height:14px}
