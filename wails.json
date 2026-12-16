@@ -10,7 +10,7 @@
     "productName": "KireiUSB",
     "productVersion": "0.1.0",
     "copyright": "© 2026 Kirei Labs",
-    "comments": "Stage 1 — USB detection, MBR/GPT, FAT32/NTFS/exFAT, quick/full format, live progress"
+    "comments": "Stage 1 - USB detection, MBR/GPT, FAT32/NTFS/exFAT, quick/full format, live progress"
   },
   "author": { "name": "Kirei Labs" }
 }
