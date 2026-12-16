@@ -3,7 +3,7 @@
   --bg:#101216; --surface:#16191F; --inset:#0D0F13;
   --line:#262B33; --line2:#323945;
   --tx:#E7EAF0; --tx2:#8B93A3; --tx3:#5A6270;
-  --accent:#3ECFAD; --accent-tx:#0B1512;
+  --accent:#2BB8D9; --accent-tx:#0B1512;
   --ok:#3FB950; --warn:#D9A036; --err:#E5534B;
   --sans:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
   --mono:"Cascadia Mono",Consolas,monospace;
@@ -27,7 +27,7 @@ button{font-family:var(--sans);cursor:pointer;color:inherit;background:none;bord
 .tb{--wails-draggable:drag;flex:none;height:38px;display:flex;align-items:center;
   justify-content:space-between;padding:0 6px 0 14px;user-select:none;
   border-bottom:1px solid var(--line)}
-.tb-title{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px}
+.tb-title{display:flex;align-items:center;gap:4px;font-weight:600;font-size:13px}
 .tb-title .app-logo{width:18px;height:18px;object-fit:contain}
 .tb-title .usb{color:#2BB8D9}
 .tb-btns{--wails-draggable:no-drag;display:flex;gap:2px}
