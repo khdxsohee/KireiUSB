@@ -1,4 +1,4 @@
-{
+﻿{
   "$schema": "https://wails.io/schemas/config.v2.json",
   "name": "KireiUSB",
   "outputfilename": "KireiUSB",
@@ -6,11 +6,6 @@
   "frontend:build": "",
   "frontend:dev:watcher": "",
   "frontend:dev:serverUrl": "",
-  "info": {
-    "productName": "KireiUSB",
-    "productVersion": "0.1.0",
-    "copyright": "© 2026 Kirei Labs",
-    "comments": "Stage 1 - USB detection, MBR/GPT, FAT32/NTFS/exFAT, quick/full format, live progress"
-  },
+  "info": { "productName": "KireiUSB", "productVersion": "0.1.0" },
   "author": { "name": "Kirei Labs" }
 }
