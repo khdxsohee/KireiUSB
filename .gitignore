@@ -1,2 +1,38 @@
+# build output
 build/bin/
 *.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.syso
+
+# wails regenerates these on every build
+frontend/wailsjs/
+
+# note: frontend/dist is hand-written source in this project,
+# not build output. it stays in git. don't add it here.
+
+# go
+*.test
+*.out
+go.work
+go.work.sum
+vendor/
+
+# only relevant if you add js tooling later
+node_modules/
+
+# editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# os junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# logs
+*.log
