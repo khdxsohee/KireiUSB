@@ -6,6 +6,7 @@ import (
 
     "github.com/wailsapp/wails/v2"
     "github.com/wailsapp/wails/v2/pkg/options"
+    "github.com/wailsapp/wails/v2/pkg/options/assetserver"
     "github.com/wailsapp/wails/v2/pkg/options/linux"
     "github.com/wailsapp/wails/v2/pkg/options/mac"
     "github.com/wailsapp/wails/v2/pkg/options/windows"
@@ -25,7 +26,7 @@ func main() {
         MinHeight:        720,
         Frameless:        true,
         BackgroundColour: &options.RGBA{R: 7, G: 9, B: 15, A: 255},
-        AssetServer:      &options.AssetServer{Assets: assets},
+        AssetServer:      &assetserver.Options{Assets: assets},
         OnStartup:        app.startup,
         OnShutdown:       app.shutdown,
         Bind:             []interface{}{app},
