@@ -1,26 +1,27 @@
-First public build. KireiUSB is a small USB formatter for Windows —
-Go backend, Wails window, plain HTML/CSS/JS frontend.
+# KireiUSB v0.1.1
 
-What's in:
+Small release. Mostly branding, plus one fix people were actually hitting.
 
-- Automatic USB detection with hotplug (2 second poll)
-- MBR / GPT partition schemes
-- FAT32 / NTFS / exFAT, with Windows' own limits enforced
-  (FAT32 capped at 32 GB, label length rules per filesystem)
-- Quick format and full format
-- Live progress streamed from format.com — percent, speed, ETA
-- Cancel, eject when done, copyable activity log
-- Elevation check with a warning if you're not running as admin
+What changed:
 
-Known limits:
+- New logo. The app finally looks like it has an owner: custom icon in the
+  title bar, matching exe and taskbar icon, and the wordmark picks up the
+  logo's cyan.
+- The exe now asks for admin rights on launch (manifest set to
+  requireAdministrator). No more forgetting "run as administrator" and then
+  wondering why the format failed. Trade-off: you'll see a UAC prompt every
+  time you start it. That's on purpose.
+- UI accent color (checkboxes, progress bar, START button) now matches the
+  logo cyan instead of the old mint green.
+- Tightened the gap between the logo and the title text. It was bugging me.
 
-- Windows only for formatting. Linux/macOS detect drives but can't format yet.
-- No ISO writing yet — that's stage 2.
-- Cancelling a format can leave the drive partially written. Reformat to fix.
-- The exe isn't code-signed, so SmartScreen will flag it:
-  More info → Run anyway.
+Nothing changed in the format engine. Same diskpart + format.com pipeline,
+same behavior. If v0.1.0 worked for you, this is a drop-in replacement.
 
-Download KireiUSB.exe below and run it as administrator (it should ask
-on its own). Try it on a spare stick first — formatting is not reversible.
+Unchanged limits:
 
-Found a bug? Open the log (list icon), copy it, paste it into an issue.
+- Windows only for formatting (detection works on Linux/macOS)
+- No bootable ISO yet — that's stage 2
+- FAT32 still capped at 32 GB, because Windows says so
+
+Still unsigned, so SmartScreen will complain: More info → Run anyway.
