@@ -1,4 +1,4 @@
-﻿module kireiusb
+module kireiusb
 
 go 1.22
 
