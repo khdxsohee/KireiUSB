@@ -2,7 +2,7 @@
 :root{
   --bg:#101216; --surface:#16191F; --inset:#0D0F13;
   --line:#262B33; --line2:#323945;
-  --tx:#E7EAF0; --tx2:#8B93A3; --tx3:#5A6270;
+  --tx:#E7EAF0; --tx2:#d1d6df; --tx3:#9ba2af;
   --accent:#2BB8D9; --accent-tx:#0B1512;
   --ok:#3FB950; --warn:#D9A036; --err:#E5534B;
   --sans:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
@@ -20,7 +20,7 @@ button{font-family:var(--sans);cursor:pointer;color:inherit;background:none;bord
 .hide{display:none!important}
 .grow{flex:1;min-width:0}
 .mono{font-family:var(--mono)}
-::selection{background:rgba(62,207,173,.25)}
+::selection{background:rgba(43,184,217,.25)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 
 /* title bar */
