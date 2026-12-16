@@ -227,7 +227,7 @@ function syncUI() {
     const rl = $("#reconnectLink");
     if (rl) rl.addEventListener("click", () => backend.reconnect(d.id));
   } else {
-    $("#devInfo").textContent = state.live ? "Plug in a USB drive — auto-detect is on" : "Simulation · 3 virtual drives";
+    $("#devInfo").textContent = state.live ? "Plug in a USB drive - auto-detect is on" : "Simulation · 3 virtual drives";
   }
 
   const fatTooBig = d && d.sizeBytes > 32 * GB;
