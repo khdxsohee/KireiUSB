@@ -3,248 +3,125 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>KireiUSB — Stage 1 Formatter</title>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+<title>KireiUSB</title>
 <link rel="stylesheet" href="style.css" />
 <script src="main.js" defer></script>
 </head>
 <body>
 
-<!-- shared gradient defs -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2BE4C6"/><stop offset=".55" stop-color="#5D8BFF"/><stop offset="1" stop-color="#7A5CFF"/>
-    </linearGradient>
-    <linearGradient id="lgVer" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#FF5A3C"/><stop offset="1" stop-color="#FF3D6E"/>
-    </linearGradient>
-  </defs>
-</svg>
-
-<div class="bg" aria-hidden="true">
-  <div class="blob a"></div><div class="blob b"></div>
-  <div class="gridlines"></div><div class="grain"></div>
-</div>
-<div class="kanji" aria-hidden="true">綺麗</div>
-
-<!-- ══ title bar ══ -->
-<header class="titlebar">
-  <div class="brand">
-    <svg class="logo" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <circle class="enso" cx="16" cy="16" r="13" stroke="url(#lg)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="70 12" transform="rotate(-38 16 16)"/>
-      <path d="M16 8.4V22.4" stroke="url(#lg)" stroke-width="2" stroke-linecap="round"/>
-      <path d="M16 5.4l-2.2 3.4h4.4L16 5.4z" fill="#2BE4C6"/>
-      <circle cx="16" cy="24.4" r="1.9" stroke="#5D8BFF" stroke-width="1.8"/>
-      <path d="M16 14.2l-4.6-2.4V9.9" stroke="#5D8BFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-      <rect x="9.9" y="6.4" width="3" height="3" rx=".6" fill="#7A5CFF"/>
-      <path d="M16 17.4l4.6-2.4v-1.6" stroke="#5D8BFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="20.6" cy="11.5" r="1.6" fill="#FF6FA5"/>
+<header class="tb">
+  <div class="tb-title">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="7" y="8" width="10" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M10 8V4h4v4M10.6 4V2M13.4 4V2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
     </svg>
-    <div class="wordmark">Kirei<b>USB</b></div>
-    <span class="stage-pill">STAGE 1 · FORMATTER</span>
+    KireiUSB
   </div>
-  <div class="tb-right">
-    <button id="btnSound" class="icon-btn" title="Sound on — click to mute" aria-label="Toggle sound">
-      <svg id="icoSoundOn" viewBox="0 0 24 24" fill="none"><path d="M4 10v4h4l5 4V6L8 10H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+  <div class="tb-btns">
+    <button id="btnSound" class="tb-btn" title="Sound">
+      <svg id="icoSoundOn" viewBox="0 0 24 24" fill="none"><path d="M4 10v4h4l5 4V6L8 10H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       <svg id="icoSoundOff" viewBox="0 0 24 24" fill="none" class="hide"><path d="M4 10v4h4l5 4V6L8 10H4z" fill="currentColor"/><path d="M17 9l5 5M22 9l-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     </button>
-    <span id="modeBadge" class="mode-badge"><span class="dot"></span><span id="modeText">CONNECTING</span></span>
-    <div id="winCtrls" class="win-ctrls">
-      <button id="btnMin" class="wc" title="Minimize" aria-label="Minimize"><svg viewBox="0 0 24 24"><path d="M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
-      <button id="btnMax" class="wc" title="Maximize" aria-label="Maximize"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.8" fill="none"/></svg></button>
-      <button id="btnClose" class="wc close" title="Close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
-    </div>
+    <button id="btnMin" class="tb-btn" title="Minimize"><svg viewBox="0 0 24 24"><path d="M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    <button id="btnClose" class="tb-btn close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
   </div>
 </header>
 
-<!-- ══ main ══ -->
-<main class="app">
+<main class="body">
 
-  <!-- device rail -->
-  <aside class="rail panel">
-    <div class="panel-h">
-      <span class="eyebrow"><b>01</b> · DEVICE <span class="jp">端末</span></span>
-      <span id="devCount" class="count-chip">0</span>
-      <button id="btnRefresh" class="icon-btn push" title="Rescan devices (Ctrl+R)" aria-label="Refresh devices">
+  <div class="field">
+    <label for="devSel">Device</label>
+    <div class="row">
+      <div class="selwrap grow"><select id="devSel"></select></div>
+      <button id="btnRefresh" class="ibtn" title="Rescan (Ctrl+R)">
         <svg id="refreshIco" viewBox="0 0 24 24" fill="none"><path d="M21 12a9 9 0 1 1-3-6.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M21 3v6h-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
-    </div>
-    <div id="deviceList" class="devices"></div>
-    <div id="railHint" class="rail-hint"></div>
-  </aside>
-
-  <!-- configuration -->
-  <section class="config panel">
-    <div class="panel-h"><span class="eyebrow"><b>02</b> · FORMAT OPTIONS <span class="jp">設定</span></span></div>
-    <div class="config-body">
-      <fieldset id="cfgFields">
-        <div class="field">
-          <label class="flabel" for="volLabel">Volume label <span id="labelDot" class="valid-dot"></span></label>
-          <div class="input-wrap">
-            <input id="volLabel" type="text" maxlength="11" spellcheck="false" autocomplete="off" value="KIREI_USB" />
-            <span id="labelCount" class="char-count">9/11</span>
-          </div>
-        </div>
-
-        <div class="field">
-          <span class="flabel">File system</span>
-          <div id="fsCards" class="fs-grid">
-            <button type="button" class="fs-card sel" data-fs="FAT32">
-              <svg viewBox="0 0 24 24" fill="none"><rect x="7" y="8" width="10" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M10 8V4h4v4M10.6 4V2M13.4 4V2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-              <span class="fs-name">FAT32</span>
-              <span class="fs-desc">Universal compatibility · 4 GB max file</span>
-              <span class="fs-note"></span>
-            </button>
-            <button type="button" class="fs-card" data-fs="NTFS">
-              <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="5" width="16" height="14" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M4 10h16M8 14.5h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-              <span class="fs-name">NTFS</span>
-              <span class="fs-desc">Windows-native · journaling · huge files</span>
-              <span class="fs-note"></span>
-            </button>
-            <button type="button" class="fs-card" data-fs="exFAT">
-              <svg viewBox="0 0 24 24" fill="none"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-              <span class="fs-name">exFAT</span>
-              <span class="fs-desc">Cross-platform · huge files · flash-optimized</span>
-              <span class="fs-note"></span>
-            </button>
-          </div>
-        </div>
-
-        <div class="field-row">
-          <div class="field grow">
-            <span class="flabel">Partition scheme</span>
-            <div id="schemeSeg" class="seg">
-              <div id="segThumb" class="seg-thumb"></div>
-              <button type="button" class="seg-btn on" data-scheme="MBR"><b>MBR</b><small>BIOS / UEFI-CSM</small></button>
-              <button type="button" class="seg-btn" data-scheme="GPT"><b>GPT</b><small>UEFI (non-CSM)</small></button>
-            </div>
-            <div id="schemeHint" class="hint">Target: BIOS or UEFI-CSM · legacy compatible</div>
-          </div>
-          <div class="field cluster">
-            <label class="flabel" for="clusterSel">Cluster size</label>
-            <div class="selwrap">
-              <select id="clusterSel"></select>
-            </div>
-          </div>
-        </div>
-
-        <div class="tgl-row">
-          <label class="tgl">
-            <input id="tglQuick" type="checkbox" checked />
-            <span class="track"><span class="knob"></span></span>
-            <span class="tgl-txt"><b>Quick format</b><small id="quickHint">Skip the full surface scan (recommended)</small></span>
-          </label>
-          <label class="tgl">
-            <input id="tglEject" type="checkbox" />
-            <span class="track"><span class="knob"></span></span>
-            <span class="tgl-txt"><b>Eject when done</b><small>Safely remove the drive after success</small></span>
-          </label>
-        </div>
-
-        <div class="iso-row" aria-disabled="true">
-          <svg viewBox="0 0 24 24" fill="none"><rect x="5" y="11" width="14" height="9" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.8"/></svg>
-          <div class="iso-txt"><b>Bootable ISO image</b><small>Select an .iso and write bootable media</small></div>
-          <span class="stage2-chip">STAGE 2</span>
-        </div>
-      </fieldset>
-
-      <div id="summaryLine" class="summary"></div>
-      <button id="btnStart" class="btn-start" disabled>
-        <span id="startLabel" class="start-label">
-          <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
-          START FORMAT
-        </span>
-        <small id="startSub">Select a device to begin</small>
+      <button id="btnEject" class="ibtn" title="Eject">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M12 5l7 9H5l7-9z" fill="currentColor"/><rect x="5" y="17" width="14" height="2.4" rx="1" fill="currentColor"/></svg>
       </button>
     </div>
+    <div id="devInfo" class="info"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="field">
+      <label for="schemeSel">Partition scheme</label>
+      <div class="selwrap"><select id="schemeSel">
+        <option value="MBR">MBR (BIOS / UEFI-CSM)</option>
+        <option value="GPT">GPT (UEFI)</option>
+      </select></div>
+    </div>
+    <div class="field">
+      <label for="fsSel">File system</label>
+      <div class="selwrap"><select id="fsSel">
+        <option value="FAT32">FAT32</option>
+        <option value="NTFS">NTFS</option>
+        <option value="exFAT">exFAT</option>
+      </select></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="field">
+      <label for="clusterSel">Cluster size</label>
+      <div class="selwrap"><select id="clusterSel"></select></div>
+    </div>
+    <div class="field">
+      <label for="volLabel">Volume label</label>
+      <div class="inwrap">
+        <input id="volLabel" type="text" maxlength="11" spellcheck="false" autocomplete="off" value="KIREI_USB" />
+        <span id="labelCount" class="count"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="checks">
+    <label class="chk"><input id="tglQuick" type="checkbox" checked /><span class="box"></span>Quick format</label>
+    <label class="chk"><input id="tglEject" type="checkbox" /><span class="box"></span>Eject when done</label>
+  </div>
+
+  <label class="chk locked" title="Coming in Stage 2">
+    <input type="checkbox" disabled /><span class="box"></span>Bootable ISO
+    <span class="tag">Stage 2</span>
+  </label>
+
+  <div id="adminNote" class="admin hide">Run as Administrator to format drives.</div>
+
+  <div class="progress">
+    <div class="p-top"><span id="statusText">Ready</span><span id="pctVal" class="mono"></span></div>
+    <div id="bar" class="bar"><div id="barFill"></div></div>
+    <div id="subLine" class="sub"></div>
+  </div>
+
+  <section id="logPanel" class="log hide">
+    <div class="log-h">
+      <span>Log</span>
+      <button id="btnCopy" class="mini" title="Copy log"><svg viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M5 15V5a2 2 0 0 1 2-2h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+      <button id="btnClear" class="mini" title="Clear"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <div id="logLines" class="lines"></div>
   </section>
+
+  <div class="actions">
+    <button id="btnStart" class="primary" disabled>START</button>
+    <button id="btnLog" class="ibtn" title="Show log">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+
 </main>
 
-<!-- ══ progress dock ══ -->
-<section class="dock panel">
-  <div class="dock-pct">
-    <div id="pctVal" class="pct">0<span>%</span></div>
-    <div id="phaseName" class="phase">READY</div>
-  </div>
-  <div class="dock-mid">
-    <div id="bar" class="bar"><div id="barFill" class="bar-fill" style="width:0%"></div></div>
-    <div id="stepper" class="stepper">
-      <div class="step" data-i="0"><span class="dot"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="slabel">Prepare</span></div>
-      <div class="link"></div>
-      <div class="step" data-i="1"><span class="dot"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="slabel">Partition</span></div>
-      <div class="link"></div>
-      <div class="step" data-i="2"><span class="dot"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="slabel">Format</span></div>
-      <div class="link"></div>
-      <div class="step" data-i="3"><span class="dot"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="slabel">Finalize</span></div>
-    </div>
-  </div>
-  <div class="dock-stats">
-    <div class="stat"><span class="skey"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Elapsed</span><span id="statElapsed" class="sval">0:00</span></div>
-    <div class="stat"><span class="skey"><svg viewBox="0 0 24 24" fill="none"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Speed</span><span id="statSpeed" class="sval">—</span></div>
-    <div class="stat"><span class="skey"><svg viewBox="0 0 24 24" fill="none"><path d="M6 4h12M6 20h12M8 4c0 5 8 6 8 8s-8 3-8 8M16 4c0 5-8 6-8 8s8 3 8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>ETA</span><span id="statETA" class="sval">—</span></div>
-  </div>
-</section>
+<div id="toasts" class="toasts"></div>
 
-<!-- ══ console ══ -->
-<section class="console panel">
-  <div class="panel-h">
-    <span class="eyebrow"><b>03</b> · ACTIVITY LOG <span class="jp">記録</span></span>
-    <div id="fltGroup" class="flt-group push">
-      <button class="flt on" data-flt="all">All</button>
-      <button class="flt" data-flt="info">Info</button>
-      <button class="flt" data-flt="issues">Issues</button>
-    </div>
-    <button id="btnAuto" class="icon-btn sm pressed" title="Auto-scroll" aria-pressed="true" aria-label="Toggle auto-scroll">
-      <svg viewBox="0 0 24 24" fill="none"><path d="M12 4v13M6 12l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
-    <button id="btnCopy" class="icon-btn sm" title="Copy log" aria-label="Copy log">
-      <svg viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M5 15V5a2 2 0 0 1 2-2h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-    </button>
-    <button id="btnClear" class="icon-btn sm" title="Clear log" aria-label="Clear log">
-      <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
-  </div>
-  <div id="logLines" class="lines" role="log" aria-live="polite"></div>
-</section>
-
-<!-- ══ status bar ══ -->
-<footer class="statusbar">
-  <span id="stateDot" class="state-dot idle"></span>
-  <span id="stateText">Idle · awaiting device</span>
-  <span class="safety push">Double-check the target device — formatting is irreversible</span>
-  <span id="adminChip" class="admin-chip hide">⚠ NOT ELEVATED</span>
-  <span id="backendText" class="backend">—</span>
-  <span class="ver">v0.1.0</span>
-</footer>
-
-<div id="toasts" class="toasts" aria-live="polite"></div>
-
-<!-- ══ confirm modal ══ -->
-<div id="scrim" class="scrim hidden">
-  <div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
-    <div class="m-head">
-      <svg viewBox="0 0 24 24" fill="none"><path d="M12 3L2 20h20L12 3z" stroke="url(#lgVer)" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.5v4.5" stroke="#FF5A3C" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.1" fill="#FF5A3C"/></svg>
-      <div><h2 id="mTitle">Erase this drive?</h2><p>Everything on the target will be permanently destroyed.</p></div>
-    </div>
-    <div class="m-rows">
-      <div class="m-row"><span>Device</span><b id="mModel">—</b></div>
-      <div class="m-row"><span>Capacity</span><b id="mSize">—</b></div>
-      <div class="m-row"><span>Mount</span><b id="mLetter">—</b></div>
-      <div class="m-row"><span>Current</span><b id="mFrom">—</b></div>
-      <div class="m-row target"><span>Will create</span><b id="mTo">—</b></div>
-      <div class="m-row"><span>Mode</span><b id="mQuick">—</b></div>
-    </div>
-    <div id="mAdminNote" class="m-admin hide">⚠ KireiUSB is not running as Administrator — diskpart will refuse to write. Relaunch elevated.</div>
-    <label class="m-check"><input id="mCheck" type="checkbox" /><span class="box"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>I understand all data on this device will be erased</label>
+<div id="scrim" class="scrim hide">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h2>Erase this drive?</h2>
+    <p id="mDevice" class="m-dev"></p>
+    <p id="mTarget" class="m-target"></p>
+    <p class="m-warn">All data on this device will be permanently erased.</p>
     <div class="m-btns">
-      <button id="mCancel" class="btn-ghost">Cancel</button>
-      <button id="mConfirm" class="btn-danger" disabled>
-        <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        Erase &amp; Format
-      </button>
+      <button id="mCancel" class="ghost">Cancel</button>
+      <button id="mConfirm" class="danger">Erase &amp; Format</button>
     </div>
   </div>
 </div>
