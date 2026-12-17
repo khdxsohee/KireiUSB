@@ -810,3 +810,24 @@ func (a *App) EjectDevice(id string) error {
 	}
 	return fmt.Errorf("device not found")
 }
+func (a *App) emitDone(ev DoneEvent) {
+	wruntime.EventsEmit(a.ctx, "kirei:done", ev)
+}
+
+func wruntimeEmit(a *App, pi int, pct float64, note, file string, speed float64, t0 time.Time) {
+	eta := 0.0
+	if speed > 0 {
+		eta = (100 - pct) / 100 * 60
+	}
+	wruntime.EventsEmit(a.ctx, "kirei:progress", Progress{
+		Phase: phaseNames[pi], PhaseIndex: pi, Percent: pct,
+		SpeedBps: int64(speed), ETASeconds: eta,
+		ElapsedMs: time.Since(t0).Milliseconds(), Note: note, File: file,
+	})
+}
+
+func execCommandContext(ctx context.Context, name string, args ...string) *exec.Cmd {
+	c := exec.CommandContext(ctx, name, args...)
+	hideCmd(c)
+	return c
+}
