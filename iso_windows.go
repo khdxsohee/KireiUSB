@@ -601,7 +601,7 @@ func (a *App) badBlockScan(ctx context.Context, disk, passes int, emit func(pct 
 			emit(p, fmt.Sprintf("Bad block check %d/%d", pass, passes))
 			if rerr != nil && n == 0 {
 				off += int64(len(buf))
-				windows.SetFilePointer(h, int64(len(buf)), nil, windows.FILE_CURRENT)
+				windows.SetFilePointer(h, int32(len(buf)), nil, windows.FILE_CURRENT)
 			}
 		}
 	}
