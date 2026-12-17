@@ -20,7 +20,7 @@ What's new:
 - Target system readout under the partition scheme (UEFI non-CSM vs BIOS),
   so you know what you're building for.
 - Check device for bad blocks, 1 / 2 / 4 passes. It's a read scan: it reads
-  the whole stick and reports unreadable chunks. It does not write patterns.
+  the whole stick and reports unreadable chunks. It does not write patterns. 
 - Create extended label and icon files: writes autorun.inf plus a kirei.ico
   generated from the app logo, so the stick shows up named and icon'd
   in Explorer.
