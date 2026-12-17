@@ -38,12 +38,17 @@ type Device struct {
 
 type FormatOptions struct {
 	DeviceID    string `json:"deviceId"`
-	FileSystem  string `json:"fileSystem"` // FAT32 | NTFS | exFAT
-	Scheme      string `json:"scheme"`     // MBR | GPT
+	FileSystem  string `json:"fileSystem"`
+	Scheme      string `json:"scheme"`
 	Label       string `json:"label"`
-	ClusterSize string `json:"clusterSize"` // "default" or bytes, e.g. "4096"
+	ClusterSize string `json:"clusterSize"`
 	Quick       bool   `json:"quick"`
 	Eject       bool   `json:"eject"`
+	ISOPath     string `json:"isoPath"`
+	ImageOption string `json:"imageOption"` // standard | wtg
+	WIMIndex    int    `json:"wimIndex"`
+	ExtLabel    bool   `json:"extLabel"`
+	BadBlocks   int    `json:"badBlocks"`
 }
 
 type Progress struct {
@@ -54,10 +59,11 @@ type Progress struct {
 	ETASeconds float64 `json:"etaSeconds"`
 	ElapsedMs  int64   `json:"elapsedMs"`
 	Note       string  `json:"note"`
+	File       string  `json:"file"`
 }
 
 type LogEvent struct {
-	Level string `json:"level"` // info | ok | warn | error | cmd
+	Level string `json:"level"`
 	Text  string `json:"text"`
 	TS    int64  `json:"ts"`
 }
@@ -67,6 +73,22 @@ type DoneEvent struct {
 	Cancelled bool   `json:"cancelled"`
 	Message   string `json:"message"`
 	ElapsedMs int64  `json:"elapsedMs"`
+}
+
+type WIMEdition struct {
+	Index int    `json:"index"`
+	Name  string `json:"name"`
+}
+
+type ISOInfo struct {
+	Path      string       `json:"path"`
+	Name      string       `json:"name"`
+	Type      string       `json:"type"` // windows | linux | other
+	Label     string       `json:"label"`
+	SizeBytes int64        `json:"sizeBytes"`
+	WIMPath   string       `json:"wimPath"`
+	WIMSize   int64        `json:"wimSize"`
+	Editions  []WIMEdition `json:"editions"`
 }
 
 // ---------- app ----------
@@ -87,7 +109,7 @@ func NewApp() *App { return &App{stop: make(chan struct{})} }
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
-	a.logf("ok", "KireiUSB v0.1.0 engine ready — %s backend", engineName())
+	a.logf("ok", "KireiUSB v0.2.0 engine ready — %s backend", engineName())
 	go a.poll()
 }
 
@@ -102,7 +124,7 @@ func (a *App) logf(level, format string, args ...interface{}) {
 func engineName() string {
 	switch goruntime.GOOS {
 	case "windows":
-		return "diskpart + format.com"
+		return "diskpart + format.com + dism"
 	case "linux":
 		return "lsblk (detection)"
 	default:
@@ -111,7 +133,7 @@ func engineName() string {
 }
 
 func (a *App) BackendInfo() map[string]string {
-	return map[string]string{"mode": "live", "os": goruntime.GOOS, "engine": engineName(), "version": "0.1.0"}
+	return map[string]string{"mode": "live", "os": goruntime.GOOS, "engine": engineName(), "version": "0.2.0"}
 }
 
 func (a *App) IsAdmin() bool {
@@ -373,13 +395,28 @@ func listDarwin() ([]Device, error) {
 	return devs, nil
 }
 
+// ---------- ISO selection ----------
+
+func (a *App) SelectISO() (string, error) {
+	return wruntime.OpenFileDialog(a.ctx, wruntime.OpenDialogOptions{
+		Title: "Select a disk image",
+		Filters: []wruntime.FileFilter{
+			{DisplayName: "Disk images (*.iso)", Pattern: "*.iso"},
+		},
+	})
+}
+
+func (a *App) AnalyzeISO(path string) (ISOInfo, error) {
+	return a.analyzeISO(path)
+}
+
 // ---------- format orchestration ----------
 
-var phaseNames = []string{"Preparing", "Partitioning", "Formatting", "Finalizing"}
+var phaseNames = []string{"Preparing", "Partitioning", "Writing", "Finalizing"}
 
 func (a *App) StartFormat(o FormatOptions) error {
 	if goruntime.GOOS != "windows" {
-		return fmt.Errorf("the Stage 1 format engine targets Windows (diskpart + format.com). Detection works on this OS; the format engine for it lands in the next build")
+		return fmt.Errorf("the format engine targets Windows (diskpart + format.com + dism). Detection works on this OS; the write engine for it lands later")
 	}
 	a.mu.Lock()
 	if a.formatting {
@@ -411,8 +448,17 @@ func (a *App) StartFormat(o FormatOptions) error {
 	if o.Scheme != "MBR" && o.Scheme != "GPT" {
 		return fmt.Errorf("unsupported partition scheme %q", o.Scheme)
 	}
-	if o.FileSystem == "FAT32" && dev.SizeBytes > 32<<30 {
-		return fmt.Errorf("Windows cannot create FAT32 volumes larger than 32 GB — choose exFAT (recommended) or NTFS")
+	if o.ImageOption == "wtg" {
+		o.FileSystem = "NTFS"
+	}
+	if o.FileSystem == "FAT32" && dev.SizeBytes > 32<<30 && o.ISOPath == "" {
+		return fmt.Errorf("Windows cannot create FAT32 volumes larger than 32 GB — choose exFAT or NTFS")
+	}
+	if o.BadBlocks < 0 {
+		o.BadBlocks = 0
+	}
+	if o.BadBlocks > 4 {
+		o.BadBlocks = 4
 	}
 	o.Label = sanitizeLabel(o.Label, o.FileSystem)
 
@@ -421,7 +467,11 @@ func (a *App) StartFormat(o FormatOptions) error {
 	a.formatting = true
 	a.cancel = cancel
 	a.mu.Unlock()
-	go a.runFormat(ctx, o, *dev)
+	if o.ISOPath != "" {
+		go a.runBootable(ctx, o, *dev)
+	} else {
+		go a.runFormat(ctx, o, *dev)
+	}
 	return nil
 }
 
@@ -490,6 +540,7 @@ func fmtSizeGo(b int64) string {
 }
 
 var pctRe = regexp.MustCompile(`(\d+(?:[.,]\d+)?)\s+percent`)
+var pctAnyRe = regexp.MustCompile(`(\d+(?:\.\d+)?)\s*%`)
 
 func scanCRLF(data []byte, atEOF bool) (int, []byte, error) {
 	if atEOF && len(data) == 0 {
@@ -504,69 +555,37 @@ func scanCRLF(data []byte, atEOF bool) (int, []byte, error) {
 	return 0, nil, nil
 }
 
-func (a *App) runFormat(ctx context.Context, o FormatOptions, dev Device) {
-	t0 := time.Now()
-	defer func() {
-		a.mu.Lock()
-		a.formatting = false
-		a.cancel = nil
-		a.mu.Unlock()
-	}()
-
-	size := dev.SizeBytes
-	var speed float64
-	lastPct, lastT := 0.0, t0
-	lastEmit := time.Time{}
-
-	emit := func(pi int, pct float64, note string, force bool) {
-		now := time.Now()
-		if !force && now.Sub(lastEmit) < 100*time.Millisecond {
-			return
+// runCmdStream runs a command and calls onLine for every output line.
+func (a *App) runCmdStream(ctx context.Context, name string, args []string, onLine func(string)) error {
+	pr, pw, err := os.Pipe()
+	if err != nil {
+		return err
+	}
+	c := exec.CommandContext(ctx, name, args...)
+	hideCmd(c)
+	c.Stdout = pw
+	c.Stderr = pw
+	if err := c.Start(); err != nil {
+		pw.Close()
+		pr.Close()
+		return err
+	}
+	pw.Close()
+	sc := bufio.NewScanner(pr)
+	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	sc.Split(scanCRLF)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line != "" {
+			onLine(line)
 		}
-		lastEmit = now
-		eta := (100 - pct) / 100 * 4
-		if speed > 0 {
-			eta = (float64(size) * (100 - pct) / 100) / speed
-		}
-		wruntime.EventsEmit(a.ctx, "kirei:progress", Progress{
-			Phase: phaseNames[pi], PhaseIndex: pi, Percent: pct,
-			SpeedBps: int64(speed), ETASeconds: eta,
-			ElapsedMs: time.Since(t0).Milliseconds(), Note: note,
-		})
 	}
-	done := func(ev DoneEvent) {
-		ev.ElapsedMs = time.Since(t0).Milliseconds()
-		wruntime.EventsEmit(a.ctx, "kirei:done", ev)
-	}
-	fail := func(msg string) {
-		a.logf("error", "%s", msg)
-		done(DoneEvent{OK: false, Message: msg})
-	}
-	cancelled := func() {
-		a.logf("warn", "Cancelled — the device may be partially formatted. Re-run the format to restore it.")
-		done(DoneEvent{OK: false, Cancelled: true, Message: "Operation cancelled"})
-	}
-	isCancelled := func() bool { return ctx.Err() != nil }
+	pr.Close()
+	return c.Wait()
+}
 
-	quickStr := "Quick format"
-	if !o.Quick {
-		quickStr = "Full format"
-	}
-	a.logf("info", "Target: %s (%s) · %s · %s · %s · label %q", dev.Model, fmtSizeGo(size), o.Scheme, o.FileSystem, quickStr, o.Label)
-	if !o.Quick {
-		a.logf("warn", "Full format writes every sector — this can take a long time on large drives.")
-	}
-
-	// -- Phase 0: prepare --
-	emit(0, 2, "Validating target", true)
-	time.Sleep(150 * time.Millisecond)
-	if isCancelled() {
-		cancelled()
-		return
-	}
-	emit(0, 6, "Locking volume", true)
-
-	// -- Phase 1: partition via diskpart --
+// partitionAndFormat does diskpart + format.com. emit gets local 0..100.
+func (a *App) partitionAndFormat(ctx context.Context, o FormatOptions, dev Device, quick bool, emit func(pct float64, note string, force bool)) (string, error) {
 	lines := []string{
 		fmt.Sprintf("select disk %d", dev.Number),
 		"clean",
@@ -583,12 +602,11 @@ func (a *App) runFormat(ctx context.Context, o FormatOptions, dev Device) {
 	for _, l := range lines[:len(lines)-1] {
 		a.logf("cmd", "%s", l)
 	}
-	emit(1, 10, "Cleaning partition table", true)
+	emit(4, "Cleaning partition table", true)
 
 	tmp, err := os.CreateTemp("", "kirei-*.txt")
 	if err != nil {
-		fail("Cannot create diskpart script: " + err.Error())
-		return
+		return "", err
 	}
 	scriptPath := tmp.Name()
 	tmp.WriteString(strings.Join(lines, "\r\n"))
@@ -598,17 +616,12 @@ func (a *App) runFormat(ctx context.Context, o FormatOptions, dev Device) {
 	dc := exec.CommandContext(ctx, "diskpart", "/s", scriptPath)
 	hideCmd(dc)
 	dout, derr := dc.CombinedOutput()
-	if isCancelled() {
-		cancelled()
-		return
+	if ctx.Err() != nil {
+		return "", ctx.Err()
 	}
-	outStr := string(dout)
 	var problems []string
-	for _, l := range strings.Split(outStr, "\n") {
+	for _, l := range strings.Split(string(dout), "\n") {
 		ll := strings.ToLower(strings.TrimSpace(l))
-		if ll == "" {
-			continue
-		}
 		if strings.Contains(ll, "error") || strings.Contains(ll, "denied") {
 			problems = append(problems, strings.TrimSpace(l))
 		}
@@ -620,104 +633,128 @@ func (a *App) runFormat(ctx context.Context, o FormatOptions, dev Device) {
 		} else if derr != nil {
 			msg += ": " + derr.Error()
 		}
-		if strings.Contains(strings.ToLower(msg), "denied") || strings.Contains(strings.ToLower(msg), "elevation") {
+		if strings.Contains(strings.ToLower(msg), "denied") {
 			msg += " — run KireiUSB as Administrator"
 		}
-		fail(msg)
-		return
+		return "", fmt.Errorf("%s", msg)
 	}
-	emit(1, 18, "Partition created", true)
+	emit(16, "Partition created", true)
 
 	letter, err := a.waitLetter(ctx, dev.Number)
-	if isCancelled() {
-		cancelled()
-		return
-	}
 	if err != nil {
-		fail("Could not obtain a drive letter for the new partition: " + err.Error())
-		return
+		return "", fmt.Errorf("could not obtain a drive letter: %w", err)
 	}
 	a.logf("ok", "Assigned drive letter %s:", letter)
-	emit(1, 22, "Drive letter "+letter+":", true)
+	emit(22, "Drive letter "+letter+":", true)
 
-	// -- Phase 2: format.com with live percent stream --
 	args := []string{letter + ":", "/FS:" + o.FileSystem, "/V:" + o.Label, "/X"}
-	if o.Quick {
+	if quick {
 		args = append(args, "/Q")
 	}
 	if ca := a.clusterArg(o); ca != "" {
 		args = append(args, ca)
 	}
 	a.logf("cmd", "format %s", strings.Join(args, " "))
-	emit(2, 22, "Writing file system", true)
+	emit(26, "Writing file system", true)
 
-	pr, pw, err := os.Pipe()
-	if err != nil {
-		fail("Pipe error: " + err.Error())
-		return
-	}
-	fc := exec.CommandContext(ctx, "format", args...)
-	hideCmd(fc)
-	fc.Stdout = pw
-	fc.Stderr = pw
-	stdin, _ := fc.StdinPipe()
-	if err := fc.Start(); err != nil {
-		pw.Close()
-		pr.Close()
-		fail("Cannot start format.com: " + err.Error())
-		return
-	}
-	pw.Close()
-	go func() {
-		if stdin != nil {
-			stdin.Write([]byte("\nY\n"))
-			stdin.Close()
-		}
-	}()
-
-	sc := bufio.NewScanner(pr)
-	sc.Split(scanCRLF)
-	for sc.Scan() {
-		if isCancelled() {
-			break
-		}
-		line := strings.TrimSpace(sc.Text())
-		if line == "" {
-			continue
-		}
+	err = a.runCmdStream(ctx, "format", args, func(line string) {
 		if m := pctRe.FindStringSubmatch(line); m != nil {
 			p, _ := strconv.ParseFloat(strings.Replace(m[1], ",", ".", 1), 64)
-			overall := 22 + p*0.72
+			emit(26+p*0.74, "Writing file system", false)
+		} else {
+			a.logf("info", "%s", line)
+		}
+	})
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
+	if err != nil {
+		return "", fmt.Errorf("format.com failed: %w", err)
+	}
+	emit(100, "File system written", true)
+	return letter, nil
+}
+
+func (a *App) runFormat(ctx context.Context, o FormatOptions, dev Device) {
+	t0 := time.Now()
+	defer func() {
+		a.mu.Lock()
+		a.formatting = false
+		a.cancel = nil
+		a.mu.Unlock()
+	}()
+	size := dev.SizeBytes
+	var speed float64
+	lastPct, lastT := 0.0, t0
+	lastEmit := time.Time{}
+	emit := func(pi int, pct float64, note, file string, force bool) {
+		now := time.Now()
+		if !force && now.Sub(lastEmit) < 100*time.Millisecond {
+			return
+		}
+		lastEmit = now
+		eta := (100 - pct) / 100 * 4
+		if speed > 0 {
+			eta = (float64(size) * (100 - pct) / 100) / speed
+		}
+		wruntime.EventsEmit(a.ctx, "kirei:progress", Progress{
+			Phase: phaseNames[pi], PhaseIndex: pi, Percent: pct,
+			SpeedBps: int64(speed), ETASeconds: eta,
+			ElapsedMs: time.Since(t0).Milliseconds(), Note: note, File: file,
+		})
+	}
+	done := func(ev DoneEvent) {
+		ev.ElapsedMs = time.Since(t0).Milliseconds()
+		wruntime.EventsEmit(a.ctx, "kirei:done", ev)
+	}
+	fail := func(msg string) { a.logf("error", "%s", msg); done(DoneEvent{OK: false, Message: msg}) }
+	cancelled := func() {
+		a.logf("warn", "Cancelled — the device may be partially formatted. Re-run the format to restore it.")
+		done(DoneEvent{OK: false, Cancelled: true, Message: "Operation cancelled"})
+	}
+
+	quickStr := "Quick format"
+	if !o.Quick {
+		quickStr = "Full format"
+		a.logf("warn", "Full format writes every sector — this can take a long time on large drives.")
+	}
+	a.logf("info", "Target: %s (%s) · %s · %s · %s · label %q", dev.Model, fmtSizeGo(size), o.Scheme, o.FileSystem, quickStr, o.Label)
+
+	emit(0, 2, "Validating target", "", true)
+	time.Sleep(120 * time.Millisecond)
+	if ctx.Err() != nil {
+		cancelled()
+		return
+	}
+	emit(0, 6, "Locking volume", "", true)
+
+	letter, err := a.partitionAndFormat(ctx, o, dev, o.Quick, func(p float64, note string, force bool) {
+		g := 8 + p*0.86
+		if !o.Quick {
 			now := time.Now()
-			dp, dt := overall-lastPct, now.Sub(lastT).Seconds()
-			if !o.Quick && dp > 0 && dt > 0.05 {
+			dp, dt := g-lastPct, now.Sub(lastT).Seconds()
+			if dp > 0 && dt > 0.05 {
 				inst := float64(size) * dp / 100 / dt
 				if speed == 0 {
 					speed = inst
 				} else {
 					speed = speed*0.75 + inst*0.25
 				}
-				lastPct, lastT = overall, now
+				lastPct, lastT = g, now
 			}
-			emit(2, overall, "Writing file system", false)
-		} else {
-			a.logf("info", "%s", line)
 		}
-	}
-	pr.Close()
-	werr := fc.Wait()
-	if isCancelled() {
+		emit(1, g, note, "", force)
+	})
+	if ctx.Err() != nil {
 		cancelled()
 		return
 	}
-	if werr != nil {
-		fail("format.com failed: " + werr.Error())
+	if err != nil {
+		fail(err.Error())
 		return
 	}
-	emit(2, 94, "File system written", true)
 
-	// -- Phase 3: finalize --
-	emit(3, 96, "Verifying volume", true)
+	emit(3, 96, "Verifying volume", "", true)
 	vctx, vcancel := context.WithTimeout(context.Background(), 15*time.Second)
 	vout, verr := a.runPS(vctx, fmt.Sprintf("$v=Get-Volume -DriveLetter '%s'; \"$($v.FileSystem)|$($v.Size)\"", letter))
 	vcancel()
@@ -728,19 +765,19 @@ func (a *App) runFormat(ctx context.Context, o FormatOptions, dev Device) {
 			a.logf("ok", "Volume %s: online · %s · %s · label %q", letter, strings.TrimSpace(parts[0]), fmtSizeGo(sz), o.Label)
 		}
 	}
-	if isCancelled() {
+	if ctx.Err() != nil {
 		cancelled()
 		return
 	}
 	if o.Eject {
-		emit(3, 98, "Ejecting drive", true)
+		emit(3, 98, "Ejecting drive", "", true)
 		if err := a.ejectLetter(letter); err != nil {
 			a.logf("warn", "Eject failed: %v", err)
 		} else {
 			a.logf("ok", "Drive safely ejected — you can unplug it now.")
 		}
 	}
-	emit(3, 100, "Complete", true)
+	emit(3, 100, "Complete", "", true)
 	summary := fmt.Sprintf("Formatted %s · %s · %s · %s in %s", dev.Model, o.Scheme, o.FileSystem, quickStr, time.Since(t0).Round(time.Millisecond))
 	a.logf("ok", "%s", summary)
 	done(DoneEvent{OK: true, Message: summary})
@@ -810,6 +847,9 @@ func (a *App) EjectDevice(id string) error {
 	}
 	return fmt.Errorf("device not found")
 }
+
+// ---------- shared helpers (used by iso_windows.go / iso_other.go) ----------
+
 func (a *App) emitDone(ev DoneEvent) {
 	wruntime.EventsEmit(a.ctx, "kirei:done", ev)
 }
