@@ -44,6 +44,11 @@ export namespace main {
 	    clusterSize: string;
 	    quick: boolean;
 	    eject: boolean;
+	    isoPath: string;
+	    imageOption: string;
+	    wimIndex: number;
+	    extLabel: boolean;
+	    badBlocks: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new FormatOptions(source);
@@ -58,7 +63,70 @@ export namespace main {
 	        this.clusterSize = source["clusterSize"];
 	        this.quick = source["quick"];
 	        this.eject = source["eject"];
+	        this.isoPath = source["isoPath"];
+	        this.imageOption = source["imageOption"];
+	        this.wimIndex = source["wimIndex"];
+	        this.extLabel = source["extLabel"];
+	        this.badBlocks = source["badBlocks"];
 	    }
+	}
+	export class WIMEdition {
+	    index: number;
+	    name: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new WIMEdition(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.index = source["index"];
+	        this.name = source["name"];
+	    }
+	}
+	export class ISOInfo {
+	    path: string;
+	    name: string;
+	    type: string;
+	    label: string;
+	    sizeBytes: number;
+	    wimPath: string;
+	    wimSize: number;
+	    editions: WIMEdition[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ISOInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.name = source["name"];
+	        this.type = source["type"];
+	        this.label = source["label"];
+	        this.sizeBytes = source["sizeBytes"];
+	        this.wimPath = source["wimPath"];
+	        this.wimSize = source["wimSize"];
+	        this.editions = this.convertValues(source["editions"], WIMEdition);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }
