@@ -13,7 +13,7 @@
   <div class="tb-title">
     <img src="logo.png" alt="" class="app-logo" />
     <span>Kirei<span class="usb">USB</span></span>
-</div>
+  </div>
   <div class="tb-btns">
     <button id="btnSound" class="tb-btn" title="Sound">
       <svg id="icoSoundOn" viewBox="0 0 24 24" fill="none"><path d="M4 10v4h4l5 4V6L8 10H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -40,6 +40,32 @@
     <div id="devInfo" class="info"></div>
   </div>
 
+  <div class="field">
+    <label for="bootSel">Boot selection</label>
+    <div class="row">
+      <div class="selwrap grow"><select id="bootSel"><option value="none">Non bootable</option></select></div>
+      <button id="btnSelectISO" class="btn-select">SELECT</button>
+      <button id="btnClearISO" class="ibtn hide" title="Remove image">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div id="isoInfo" class="info"></div>
+  </div>
+
+  <div class="grid2 hide" id="imgOptRow">
+    <div class="field">
+      <label for="imgOpt">Image option</label>
+      <div class="selwrap"><select id="imgOpt">
+        <option value="standard">Standard Windows installation</option>
+        <option value="wtg">Windows To Go</option>
+      </select></div>
+    </div>
+    <div class="field hide" id="editionField">
+      <label for="wimIndex">Edition</label>
+      <div class="selwrap"><select id="wimIndex"></select></div>
+    </div>
+  </div>
+
   <div class="grid2">
     <div class="field">
       <label for="schemeSel">Partition scheme</label>
@@ -47,6 +73,7 @@
         <option value="MBR">MBR (BIOS / UEFI-CSM)</option>
         <option value="GPT">GPT (UEFI)</option>
       </select></div>
+      <div id="targetSys" class="info"></div>
     </div>
     <div class="field">
       <label for="fsSel">File system</label>
@@ -77,7 +104,19 @@
     <label class="chk"><input id="tglEject" type="checkbox" /><span class="box"></span>Eject when done</label>
   </div>
 
-  <label class="chk locked" title="Coming in Stage 2">
+  <div class="checks adv">
+    <label class="chk"><input id="tglExt" type="checkbox" checked /><span class="box"></span>Create extended label and icon files</label>
+  </div>
+  <div class="checks adv">
+    <label class="chk"><input id="tglBad" type="checkbox" /><span class="box"></span>Check device for bad blocks</label>
+    <div class="selwrap passes"><select id="bbPasses" disabled>
+      <option value="1">1 pass</option>
+      <option value="2">2 passes</option>
+      <option value="4">4 passes</option>
+    </select></div>
+  </div>
+
+  <label class="chk locked hide" id="isoStageRow" title="Coming later">
     <input type="checkbox" disabled /><span class="box"></span>Bootable ISO
     <span class="tag">Stage 2</span>
   </label>
@@ -114,6 +153,7 @@
   <div class="modal" role="dialog" aria-modal="true">
     <h2>Erase this drive?</h2>
     <p id="mDevice" class="m-dev"></p>
+    <p id="mISO" class="m-target"></p>
     <p id="mTarget" class="m-target"></p>
     <p class="m-warn">All data on this device will be permanently erased.</p>
     <div class="m-btns">

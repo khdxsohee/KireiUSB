@@ -2,7 +2,7 @@
 const $ = (s) => document.querySelector(s);
 const GB = 1 << 30, MB = 1 << 20;
 const EV = { devices: "kirei:devices", log: "kirei:log", progress: "kirei:progress", done: "kirei:done" };
-const PHASES = ["Preparing", "Partitioning", "Formatting", "Finalizing"];
+const PHASES = ["Preparing", "Partitioning", "Writing", "Finalizing"];
 const FS_MAX_LABEL = { FAT32: 11, NTFS: 32, exFAT: 15 };
 const CLUSTERS = {
   FAT32: ["default", "4096", "8192", "16384", "32768"],
@@ -14,7 +14,9 @@ const state = {
   live: false, os: "", admin: true,
   devices: [], selectedId: null, prevIds: null,
   running: false, lastPct: 0,
-  opts: { fs: "FAT32", scheme: "MBR", label: "KIREI_USB", cluster: "default", quick: true, eject: false },
+  iso: null,
+  opts: { fs: "FAT32", scheme: "MBR", label: "KIREI_USB", cluster: "default", quick: true, eject: false,
+          imageOption: "standard", wimIndex: 1, extLabel: true, badBlocks: 0 },
   sound: true, logBuf: [], logOpen: false, runStartWall: 0, elapsedTimer: null, devSig: "",
 };
 let backend = null;
@@ -36,6 +38,7 @@ function liveBackend() {
     demo: false,
     list: () => A.ListDevices(), start: (o) => A.StartFormat(o), cancel: () => A.CancelFormat(),
     eject: (id) => A.EjectDevice(id), info: () => A.BackendInfo(), admin: () => A.IsAdmin(),
+    selectISO: () => A.SelectISO(), analyze: (p) => A.AnalyzeISO(p),
     on: (ev, cb) => window.runtime.EventsOn(ev, cb),
   };
 }
@@ -50,19 +53,27 @@ function demoBackend() {
   ];
   let timer = null, running = false;
   const clone = () => JSON.parse(JSON.stringify(devices));
+  const DEMO_ISO = {
+    path: "C:\\ISOs\\Win11_23H2_English_x64.iso", name: "Win11_23H2_English_x64.iso",
+    type: "windows", label: "CCCOMA_X64FRE_EN-GB_DV9", sizeBytes: 6200000000,
+    wimPath: "sources\\install.wim", wimSize: 4800000000,
+    editions: [{ index: 1, name: "Windows 11 Home" }, { index: 2, name: "Windows 11 Pro" }, { index: 3, name: "Windows 11 Education" }],
+  };
   function start(o) {
     if (running) return Promise.reject("An operation is already running");
     const dev = devices.find((d) => d.id === o.deviceId);
     if (!dev) return Promise.reject("Target device not found");
     if (dev.ejected) return Promise.reject("Device is ejected — reconnect it first");
-    if (o.fileSystem === "FAT32" && dev.sizeBytes > 32 * GB) return Promise.reject("FAT32 is limited to 32 GB on Windows");
     running = true;
-    const totalWall = o.quick ? 5200 : 15000, simSpeed = 47 * MB, t0 = Date.now();
+    const bootable = !!o.isoPath;
+    const totalWall = bootable ? 14000 : (o.quick ? 5200 : 15000);
+    const simSpeed = 47 * MB, t0 = Date.now();
     let prevPct = 0, phase = -1; const fired = {};
     const once = (k, fn) => { if (!fired[k]) { fired[k] = true; fn(); } };
-    const quickStr = o.quick ? "Quick format" : "Full format";
-    log("info", `Target: ${dev.model} (${fmtBytes(dev.sizeBytes)}) · ${o.scheme} · ${o.fileSystem} · ${quickStr}`);
-    if (!o.quick) log("info", "Simulation clock compressed — speed & ETA reflect a real 47 MB/s write.");
+    const copyFiles = ["bootmgr", "boot/bcd", "efi/boot/bootx64.efi", "sources/boot.wim", "sources/install.wim", "support/autorun.dll"];
+    log("info", bootable
+      ? `Bootable target: ${dev.model} · ISO ${o.isoPath.split("\\").pop()} · ${o.scheme} · ${o.fileSystem}`
+      : `Target: ${dev.model} (${fmtBytes(dev.sizeBytes)}) · ${o.scheme} · ${o.fileSystem}`);
     const finish = (ok, cancelled, msg, elapsed) => {
       clearInterval(timer); timer = null; running = false;
       emit(EV.done, { ok, cancelled, message: msg, elapsedMs: elapsed });
@@ -71,26 +82,29 @@ function demoBackend() {
       const wall = Date.now() - t0, t = Math.min(1, wall / totalWall);
       let pct = 100 * (t * t * (3 - 2 * t));
       pct = Math.max(prevPct, Math.min(99.6, pct)); if (t >= 1) pct = 100; prevPct = pct;
-      const pi = pct < 8 ? 0 : pct < 22 ? 1 : pct < 94 ? 2 : 3;
-      const speed = o.quick ? 0 : Math.round(simSpeed * (0.92 + 0.16 * Math.abs(Math.sin(t * 9))));
-      const processed = dev.sizeBytes * pct / 100;
-      const elapsed = o.quick ? wall : (processed / simSpeed) * 1000;
-      const eta = o.quick ? Math.max(0, (totalWall - wall) / 1000) : (dev.sizeBytes - processed) / simSpeed;
+      const pi = pct < 8 ? 0 : pct < 25 ? 1 : pct < 92 ? 2 : 3;
+      const speed = Math.round(simSpeed * (0.92 + 0.16 * Math.abs(Math.sin(t * 9))));
+      const processed = (bootable ? 6200000000 : dev.sizeBytes) * pct / 100;
+      const elapsed = o.quick && !bootable ? wall : (processed / simSpeed) * 1000;
+      const eta = (6200000000 - processed) / simSpeed;
+      let file = "";
       if (pi !== phase) {
         phase = pi;
         if (pi === 1) once("dp", () => {
           log("cmd", "diskpart /s kirei-script.txt");
-          ["select disk " + dev.number, "clean", "convert " + o.scheme.toLowerCase(), "create partition primary", "assign"].forEach((l, i) => setTimeout(() => log("cmd", l), i * 130));
+          ["select disk " + dev.number, "clean", "convert " + o.scheme.toLowerCase(), "create partition primary", "assign"].forEach((l, i) => setTimeout(() => log("cmd", l), i * 120));
         });
-        if (pi === 2) once("fmt", () => log("cmd", `format ${dev.letter}: /FS:${o.fileSystem} /V:${o.label}${o.quick ? " /Q" : ""}`));
+        if (pi === 2) once("wr", () => log("cmd", bootable ? "copying ISO files…" : `format ${dev.letter}: /FS:${o.fileSystem}${o.quick ? " /Q" : ""}`));
       }
-      [25, 50, 75].forEach((m) => { if (pct >= m) once("p" + m, () => log("info", `  ${m} percent completed`)); });
-      emit(EV.progress, { phase: PHASES[pi], phaseIndex: pi, percent: pct, speedBps: speed, etaSeconds: eta, elapsedMs: Math.round(elapsed), note: "" });
+      if (bootable && pi === 2) file = copyFiles[Math.min(copyFiles.length - 1, Math.floor((pct - 25) / 12))];
+      emit(EV.progress, { phase: PHASES[pi], phaseIndex: pi, percent: pct, speedBps: speed, etaSeconds: eta, elapsedMs: Math.round(elapsed), note: "", file });
       if (t >= 1) {
-        const summary = `Formatted ${dev.model} · ${o.scheme} · ${o.fileSystem} in ${fmtClock(elapsed)}`;
+        const summary = bootable
+          ? `Bootable drive ready · ${dev.model} · ${o.scheme} in ${fmtClock(elapsed)}`
+          : `Formatted ${dev.model} · ${o.scheme} · ${o.fileSystem} in ${fmtClock(elapsed)}`;
         log("ok", summary);
-        dev.fileSystem = o.fileSystem; dev.partitionStyle = o.scheme; dev.volumeLabel = o.label;
-        dev.usedBytes = 0; dev.volumeBytes = dev.sizeBytes;
+        if (!bootable) { dev.fileSystem = o.fileSystem; dev.partitionStyle = o.scheme; dev.volumeLabel = o.label; }
+        dev.usedBytes = bootable ? 5200000000 : 0; dev.volumeBytes = dev.sizeBytes;
         if (o.eject) { dev.ejected = true; log("ok", "Drive safely ejected."); }
         finish(true, false, summary, Math.round(elapsed));
         setTimeout(() => emit(EV.devices, clone()), 350);
@@ -98,7 +112,7 @@ function demoBackend() {
     }, 80);
     api._cancel = () => {
       if (!running) return;
-      log("warn", "Cancelled — device may be partially formatted.");
+      log("warn", "Cancelled — device may be partially written.");
       finish(false, true, "Operation cancelled", Date.now() - t0);
     };
     return Promise.resolve();
@@ -118,7 +132,9 @@ function demoBackend() {
       if (d) { d.ejected = false; emit(EV.devices, clone()); }
       return Promise.resolve();
     },
-    info: () => Promise.resolve({ mode: "demo", os: "browser", engine: "simulation", version: "0.1.0" }),
+    selectISO: () => Promise.resolve(DEMO_ISO.path),
+    analyze: () => new Promise((res) => setTimeout(() => res(JSON.parse(JSON.stringify(DEMO_ISO))), 400)),
+    info: () => Promise.resolve({ mode: "demo", os: "browser", engine: "simulation", version: "0.2.0" }),
     admin: () => Promise.resolve(true),
     on: (ev, cb) => { (handlers[ev] = handlers[ev] || []).push(cb); },
   };
@@ -195,6 +211,31 @@ function addLog(l) {
   box.scrollTop = box.scrollHeight;
 }
 
+/* ---------- ISO ---------- */
+async function pickISO() {
+  try {
+    const path = await backend.selectISO();
+    if (!path) return;
+    $("#isoInfo").textContent = "Analyzing image…";
+    const info = await backend.analyze(path);
+    state.iso = info;
+    if (info.type === "windows" && info.label) {
+      state.opts.label = sanitizeLabel(info.label, state.opts.fs);
+    }
+    if (info.type !== "windows") {
+      toast("info", "Non-Windows image — it will be written in DD mode (raw).");
+    } else if (info.wimSize > 4 * GB && state.opts.fs === "FAT32") {
+      toast("info", "install.wim is over 4 GB — it will be split for FAT32.");
+    }
+    syncUI();
+  } catch (err) {
+    state.iso = null;
+    toast("error", "ISO analysis failed: " + err);
+    syncUI();
+  }
+}
+function clearISO() { state.iso = null; syncUI(); }
+
 /* ---------- UI sync ---------- */
 function rebuildCluster() {
   const sel = $("#clusterSel"), allowed = CLUSTERS[state.opts.fs];
@@ -207,7 +248,8 @@ function updateLabelMeta() {
   $("#labelCount").textContent = `${$("#volLabel").value.length}/${max}`;
 }
 function syncUI() {
-  const d = selected(), o = state.opts;
+  const d = selected(), o = state.opts, iso = state.iso;
+  const dd = iso && iso.type !== "windows";
   const sig = JSON.stringify(state.devices) + "|" + state.selectedId;
   if (sig !== state.devSig) {
     state.devSig = sig;
@@ -220,30 +262,56 @@ function syncUI() {
   if (d) {
     const parts = [d.bus || "USB", d.fileSystem || "RAW", d.partitionStyle, d.letter ? (d.letter.length === 1 ? d.letter + ":" : d.letter) : "", d.volumeBytes > 0 && !d.ejected ? fmtBytes(d.usedBytes) + " used" : ""].filter(Boolean);
     let info = parts.join(" · ");
-    if (d.ejected) info = backend && backend.demo
-      ? `Ejected · <a id="reconnectLink">reconnect</a>`
-      : "Ejected — re-insert to format";
+    if (d.ejected) info = backend && backend.demo ? `Ejected · <a id="reconnectLink">reconnect</a>` : "Ejected — re-insert to format";
     $("#devInfo").innerHTML = info;
     const rl = $("#reconnectLink");
     if (rl) rl.addEventListener("click", () => backend.reconnect(d.id));
   } else {
-    $("#devInfo").textContent = state.live ? "Plug in a USB drive - auto-detect is on" : "Simulation · 3 virtual drives";
+    $("#devInfo").textContent = state.live ? "Plug in a USB drive — auto-detect is on" : "Simulation · 3 virtual drives";
   }
 
-  const fatTooBig = d && d.sizeBytes > 32 * GB;
-  $("#fsSel").querySelector('option[value="FAT32"]').disabled = !!fatTooBig;
-  if (fatTooBig && o.fs === "FAT32") {
-    o.fs = "exFAT";
-    toast("info", "FAT32 is limited to 32 GB — switched to exFAT");
-    rebuildCluster();
+  // boot selection
+  const bootSel = $("#bootSel");
+  bootSel.innerHTML = `<option value="none">Non bootable</option>` + (iso ? `<option value="iso" selected>${esc(iso.name)}</option>` : "");
+  bootSel.value = iso ? "iso" : "none";
+  $("#btnClearISO").classList.toggle("hide", !iso);
+  const ii = $("#isoInfo");
+  ii.classList.remove("warn");
+  if (!iso) ii.textContent = "";
+  else if (dd) ii.textContent = `DD image mode · ${fmtBytes(iso.sizeBytes)} — written raw, format options ignored`;
+  else {
+    let t = `Windows image · ${fmtBytes(iso.sizeBytes)}`;
+    if (iso.wimSize > 4 * GB && o.fs === "FAT32" && o.imageOption !== "wtg") { t += " · install.wim >4 GB will be split"; ii.classList.add("warn"); }
+    ii.textContent = t;
   }
+
+  // image option + editions
+  $("#imgOptRow").classList.toggle("hide", !iso || iso.type !== "windows");
+  $("#imgOpt").value = o.imageOption;
+  const wtg = o.imageOption === "wtg";
+  $("#editionField").classList.toggle("hide", !wtg);
+  if (wtg && iso && iso.editions && iso.editions.length) {
+    $("#wimIndex").innerHTML = iso.editions.map((e) => `<option value="${e.index}"${e.index === o.wimIndex ? " selected" : ""}>${esc(e.name)}</option>`).join("");
+  }
+  if (wtg) o.fs = "NTFS";
+
+  // filesystem constraints
+  const fatTooBig = d && d.sizeBytes > 32 * GB && !iso;
+  $("#fsSel").querySelector('option[value="FAT32"]').disabled = !!fatTooBig || wtg;
+  $("#fsSel").querySelector('option[value="exFAT"]').disabled = wtg;
+  if (fatTooBig && o.fs === "FAT32") { o.fs = "exFAT"; toast("info", "FAT32 is limited to 32 GB — switched to exFAT"); rebuildCluster(); }
   $("#fsSel").value = o.fs;
   $("#schemeSel").value = o.scheme;
+  $("#targetSys").textContent = o.scheme === "GPT" ? "Target: UEFI (non CSM)" : "Target: BIOS (or UEFI-CSM)";
   $("#volLabel").value = o.label;
   updateLabelMeta();
 
   $("#tglQuick").checked = o.quick;
   $("#tglEject").checked = o.eject;
+  $("#tglExt").checked = o.extLabel;
+  $("#tglBad").checked = o.badBlocks > 0;
+  $("#bbPasses").disabled = o.badBlocks === 0;
+  $("#bbPasses").value = String(o.badBlocks || 1);
   $("#adminNote").classList.toggle("hide", !(state.live && !state.admin && state.os === "windows"));
 
   const btn = $("#btnStart");
@@ -255,7 +323,12 @@ function syncUI() {
   }
   $("#btnEject").disabled = !d || d.ejected || state.running || !(backend && backend.demo || (d && d.letter));
   $("#btnRefresh").disabled = state.running;
-  ["#fsSel", "#schemeSel", "#clusterSel", "#volLabel", "#tglQuick", "#tglEject"].forEach((s) => ($(s).disabled = state.running));
+  $("#btnSelectISO").disabled = state.running;
+  $("#bootSel").disabled = state.running;
+  ["#fsSel", "#schemeSel", "#clusterSel", "#volLabel", "#tglQuick", "#tglEject", "#tglExt", "#tglBad", "#bbPasses", "#imgOpt", "#wimIndex"].forEach((s) => {
+    const el = $(s);
+    el.disabled = state.running || (dd && ["#fsSel", "#schemeSel", "#clusterSel", "#volLabel", "#imgOpt"].includes(s));
+  });
 }
 
 /* ---------- devices ---------- */
@@ -296,9 +369,12 @@ function onProgress(p) {
   $("#barFill").style.width = pct.toFixed(1) + "%";
   $("#pctVal").textContent = Math.floor(pct) + "%";
   $("#statusText").textContent = p.phase + "…";
-  const bits = [fmtSpeed(p.speedBps), fmtETA(p.etaSeconds)].filter(Boolean);
-  if (backend.demo || p.speedBps > 0) $("#subLine").textContent = bits.join(" · ");
-  else $("#subLine").textContent = fmtClock(p.elapsedMs);
+  const bits = [];
+  if (p.file) bits.push(p.file);
+  const sp = fmtSpeed(p.speedBps); if (sp) bits.push(sp);
+  const et = fmtETA(p.etaSeconds); if (et) bits.push(et);
+  if (!bits.length) bits.push(fmtClock(p.elapsedMs));
+  $("#subLine").textContent = bits.join(" · ");
 }
 function beginRun(opts) {
   state.running = true; state.lastPct = 0; state.runStartWall = Date.now();
@@ -308,7 +384,7 @@ function beginRun(opts) {
   if (!backend.demo) {
     clearInterval(state.elapsedTimer);
     state.elapsedTimer = setInterval(() => {
-      if (state.running) $("#subLine").textContent = fmtClock(Date.now() - state.runStartWall);
+      if (state.running && !$("#subLine").textContent) $("#subLine").textContent = fmtClock(Date.now() - state.runStartWall);
     }, 500);
   }
   backend.start(opts).catch((err) => {
@@ -324,15 +400,15 @@ function finishRun(res) {
     setBar("ok"); $("#barFill").style.width = "100%";
     $("#pctVal").textContent = "100%"; $("#statusText").textContent = "Complete";
     $("#subLine").textContent = "Done in " + fmtClock(res.elapsedMs);
-    toast("success", "Format complete"); sfx.success();
+    toast("success", res.message || "Complete"); sfx.success();
   } else if (res.cancelled) {
     setBar("warn"); $("#statusText").textContent = "Cancelled";
-    $("#subLine").textContent = "Device may be partially formatted";
+    $("#subLine").textContent = "Device may be partially written";
     toast("warn", "Cancelled"); sfx.cancel();
   } else {
     setBar("err"); $("#statusText").textContent = "Failed";
     $("#subLine").textContent = res.message || "See log";
-    toast("error", res.message || "Format failed"); sfx.error();
+    toast("error", res.message || "Failed"); sfx.error();
   }
   syncUI();
   if (!backend.demo) setTimeout(() => refreshDevices(true), 900);
@@ -343,7 +419,10 @@ function openModal() {
   const d = selected(); if (!d || state.running) return;
   const o = state.opts;
   $("#mDevice").textContent = `${d.model} · ${fmtBytes(d.sizeBytes)}`;
-  $("#mTarget").textContent = `${o.scheme} · ${o.fs} · "${o.label || "KIREI_USB"}"`;
+  $("#mISO").textContent = state.iso ? `Image: ${state.iso.name}` : "";
+  $("#mTarget").textContent = state.iso && state.iso.type !== "windows"
+    ? "DD mode · raw image write"
+    : `${o.scheme} · ${o.fs} · "${o.label || "KIREI_USB"}"${o.imageOption === "wtg" ? " · Windows To Go" : ""}`;
   $("#scrim").classList.remove("hide");
   setTimeout(() => $("#mConfirm").focus(), 80);
 }
@@ -355,7 +434,7 @@ function toggleLog() {
   $("#logPanel").classList.toggle("hide", !state.logOpen);
   $("#btnLog").classList.toggle("on", state.logOpen);
   if (state.live && window.runtime) {
-    try { window.runtime.WindowSetSize(480, state.logOpen ? 760 : 560); } catch (e) {}
+    try { window.runtime.WindowSetSize(480, state.logOpen ? 860 : 660); } catch (e) {}
   }
   if (state.logOpen) $("#logLines").scrollTop = $("#logLines").scrollHeight;
 }
@@ -384,13 +463,18 @@ function wireUI() {
     backend.eject(d.id).catch((err) => toast("error", "Eject failed: " + err));
   });
   $("#devSel").addEventListener("change", (e) => { state.selectedId = e.target.value; sfx.tick(); syncUI(); });
+  $("#btnSelectISO").addEventListener("click", pickISO);
+  $("#btnClearISO").addEventListener("click", clearISO);
+  $("#bootSel").addEventListener("change", (e) => { if (e.target.value === "none") clearISO(); });
+  $("#imgOpt").addEventListener("change", (e) => { state.opts.imageOption = e.target.value; sfx.tick(); rebuildCluster(); syncUI(); saveOpts(); });
+  $("#wimIndex").addEventListener("change", (e) => { state.opts.wimIndex = parseInt(e.target.value, 10) || 1; saveOpts(); });
   $("#fsSel").addEventListener("change", (e) => {
     state.opts.fs = e.target.value; sfx.tick();
     rebuildCluster();
     state.opts.label = sanitizeLabel($("#volLabel").value, state.opts.fs);
     syncUI(); saveOpts();
   });
-  $("#schemeSel").addEventListener("change", (e) => { state.opts.scheme = e.target.value; sfx.tick(); saveOpts(); });
+  $("#schemeSel").addEventListener("change", (e) => { state.opts.scheme = e.target.value; sfx.tick(); syncUI(); saveOpts(); });
   $("#clusterSel").addEventListener("change", (e) => { state.opts.cluster = e.target.value; sfx.tick(); saveOpts(); });
   $("#volLabel").addEventListener("input", () => {
     const clean = sanitizeLabel($("#volLabel").value, state.opts.fs);
@@ -399,6 +483,15 @@ function wireUI() {
   });
   $("#tglQuick").addEventListener("change", (e) => { state.opts.quick = e.target.checked; sfx.tick(); saveOpts(); });
   $("#tglEject").addEventListener("change", (e) => { state.opts.eject = e.target.checked; sfx.tick(); saveOpts(); });
+  $("#tglExt").addEventListener("change", (e) => { state.opts.extLabel = e.target.checked; sfx.tick(); saveOpts(); });
+  $("#tglBad").addEventListener("change", (e) => {
+    state.opts.badBlocks = e.target.checked ? parseInt($("#bbPasses").value, 10) || 1 : 0;
+    sfx.tick(); syncUI(); saveOpts();
+  });
+  $("#bbPasses").addEventListener("change", (e) => {
+    if (state.opts.badBlocks > 0) state.opts.badBlocks = parseInt(e.target.value, 10) || 1;
+    saveOpts();
+  });
 
   $("#btnStart").addEventListener("click", () => {
     if (state.running) {
@@ -418,6 +511,9 @@ function wireUI() {
       deviceId: d.id, fileSystem: state.opts.fs, scheme: state.opts.scheme,
       label: state.opts.label || "KIREI_USB", clusterSize: state.opts.cluster,
       quick: state.opts.quick, eject: state.opts.eject,
+      isoPath: state.iso ? state.iso.path : "",
+      imageOption: state.opts.imageOption, wimIndex: state.opts.wimIndex,
+      extLabel: state.opts.extLabel, badBlocks: state.opts.badBlocks,
     });
   });
   $("#btnCopy").addEventListener("click", async () => {
@@ -446,6 +542,10 @@ function loadOpts() {
     if (typeof o.label === "string") state.opts.label = o.label;
     if (typeof o.cluster === "string") state.opts.cluster = o.cluster;
     state.opts.quick = o.quick !== false; state.opts.eject = !!o.eject;
+    if (["standard", "wtg"].includes(o.imageOption)) state.opts.imageOption = o.imageOption;
+    if (o.wimIndex >= 1) state.opts.wimIndex = o.wimIndex;
+    state.opts.extLabel = o.extLabel !== false;
+    if (o.badBlocks >= 0 && o.badBlocks <= 4) state.opts.badBlocks = o.badBlocks;
   } catch (e) {}
 }
 
@@ -462,7 +562,7 @@ async function init() {
       addLog({ level: "warn", text: "Not elevated — relaunch as Administrator to format drives.", ts: Date.now() });
   } else {
     $("#btnMin").classList.add("hide"); $("#btnClose").classList.add("hide");
-    addLog({ level: "info", text: "Browser preview — simulation with 3 virtual drives.", ts: Date.now() });
+    addLog({ level: "info", text: "Browser preview — simulation with 3 virtual drives + a fake Windows ISO.", ts: Date.now() });
   }
   backend.on(EV.devices, handleDevices);
   backend.on(EV.log, addLog);

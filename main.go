@@ -21,9 +21,9 @@ func main() {
 	err := wails.Run(&options.App{
 		Title:            "KireiUSB",
 		Width:            480,
-		Height:           560,
+		Height:           660,
 		MinWidth:         460,
-		MinHeight:        540,
+		MinHeight:        640,
 		DisableResize:    true,
 		Frameless:        true,
 		BackgroundColour: &options.RGBA{R: 16, G: 18, B: 22, A: 255},

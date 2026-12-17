@@ -38,8 +38,8 @@ type Device struct {
 
 type FormatOptions struct {
 	DeviceID    string `json:"deviceId"`
-	FileSystem  string `json:"fileSystem"`  // FAT32 | NTFS | exFAT
-	Scheme      string `json:"scheme"`      // MBR | GPT
+	FileSystem  string `json:"fileSystem"` // FAT32 | NTFS | exFAT
+	Scheme      string `json:"scheme"`     // MBR | GPT
 	Label       string `json:"label"`
 	ClusterSize string `json:"clusterSize"` // "default" or bytes, e.g. "4096"
 	Quick       bool   `json:"quick"`
